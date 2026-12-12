@@ -30,10 +30,10 @@ _REQUEST_OPTIONS = (
 
 @dataclass
 class Zonos3TTSSettings(TTSSettings):
-    """Runtime settings for the ZONOS3 service.
+    """Runtime settings shared by both ZONOS3 services.
 
     Parameters:
-        voice: Speaker ID or label substring.
+        voice: Speaker ID or label substring for HTTP, voice preset or .npy path for local.
         language: Pipecat language or ZONOS3 language code.
         seed: Sampling seed.
         temperature: Sampling temperature.
@@ -59,8 +59,8 @@ class _Zonos3TTSBase(TTSService):
     Settings = Zonos3TTSSettings
     _settings: Settings
 
-    def __init__(self, *, settings: Zonos3TTSSettings | None, **kwargs):
-        defaults = self.Settings(model=None, voice=None, **dict.fromkeys(_REQUEST_OPTIONS))
+    def __init__(self, *, settings: Zonos3TTSSettings | None, model: str | None = None, **kwargs):
+        defaults = self.Settings(model=model, voice=None, **dict.fromkeys(_REQUEST_OPTIONS))
         if settings is not None:
             defaults.apply_update(settings)
         super().__init__(settings=defaults, push_start_frame=True, push_stop_frames=True, **kwargs)

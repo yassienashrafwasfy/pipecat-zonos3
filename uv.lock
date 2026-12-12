@@ -1311,6 +1311,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "pipecat-ai", specifier = ">=1.18.0,<2" },
 ]
+provides-extras = ["local"]
 
 [package.metadata.requires-dev]
 dev = [
