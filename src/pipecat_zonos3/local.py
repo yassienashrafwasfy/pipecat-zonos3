@@ -25,8 +25,10 @@ class _SynthesisInterrupted(Exception):
 def _load_runtime(model: str, device: str, dtype: Any):
     try:
         import torch
+        from zonos3.models.text_extra import TextExtraRows
         from zonos3.reference.lm import Zonos3LM
         from zonos3.reference.synth import ReferenceAssets, synthesize
+        from zonos3.utils import release
     except ImportError as exc:
         raise ImportError(
             "Zonos3LocalTTSService requires Python 3.12+ and the Zyphra zonos3 runtime. "
@@ -40,7 +42,13 @@ def _load_runtime(model: str, device: str, dtype: Any):
         if not isinstance(dtype, torch.dtype):
             raise ValueError("dtype must name a PyTorch dtype, such as float32 or bfloat16")
     lm = Zonos3LM.load(model, device=device, dtype=dtype)
-    return lm, ReferenceAssets.load(), synthesize, threading.Lock()
+    if model == release.RELEASE_LM:
+        # Like `python -m zonos3.reference`, add the release phoneme, start and pause rows.
+        lm.append_text_rows(TextExtraRows.load(release.RELEASE_TEXT_ROWS))
+    assets = ReferenceAssets.load()
+    # The codec decoder otherwise loads inside the first request, which takes over a minute.
+    assets.decoder(lm.config.audio_codec, torch.device(lm.device))
+    return lm, assets, synthesize, threading.Lock()
 
 
 class Zonos3LocalTTSService(_Zonos3TTSBase):

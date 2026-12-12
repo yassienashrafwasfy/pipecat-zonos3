@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import struct
+import sys
 import threading
 import types
 
@@ -169,3 +170,54 @@ async def test_local_preload_loads_once_before_start(fake_runtime):
     assert len(loaded) == 1
     await run_test(Zonos3LocalTTSService(model=model), frames_to_send=[])
     assert len(loaded) == 1
+
+
+@pytest.mark.parametrize("release_model", [True, False])
+def test_load_runtime_follows_reference_cli(monkeypatch, release_model):
+    """Add the release text rows to the release checkpoint only, and load the codec decoder up front."""
+    events = []
+
+    def module(name, **attributes):
+        value = types.ModuleType(name)
+        vars(value).update(attributes)
+        monkeypatch.setitem(sys.modules, name, value)
+        return value
+
+    class FakeLM:
+        device = "fake-device"
+        config = types.SimpleNamespace(audio_codec="fake-codec")
+
+        def append_text_rows(self, rows):
+            events.append(("rows", rows))
+
+    class FakeAssets:
+        def decoder(self, codec, device):
+            events.append(("decoder", codec, device))
+
+    lm = FakeLM()
+    release = module("zonos3.utils.release", RELEASE_LM="hf://fake/lm", RELEASE_TEXT_ROWS="rows.pt")
+    module("torch", float32="float32", dtype=str, device=lambda name: ("device", name))
+    module("zonos3")
+    module("zonos3.models")
+    module("zonos3.models.text_extra", TextExtraRows=types.SimpleNamespace(load=lambda path: path))
+    module("zonos3.reference")
+    module(
+        "zonos3.reference.lm",
+        Zonos3LM=types.SimpleNamespace(load=lambda model, device, dtype: lm),
+    )
+    module(
+        "zonos3.reference.synth",
+        ReferenceAssets=types.SimpleNamespace(load=FakeAssets),
+        synthesize=print,
+    )
+    module("zonos3.utils", release=release)
+
+    got_lm, assets, synthesize, _ = local._load_runtime(
+        "hf://fake/lm" if release_model else "/checkpoint", "cuda", None
+    )
+
+    assert got_lm is lm and isinstance(assets, FakeAssets) and synthesize is print
+    assert events == [
+        *([("rows", "rows.pt")] if release_model else []),
+        ("decoder", "fake-codec", ("device", "fake-device")),
+    ]
