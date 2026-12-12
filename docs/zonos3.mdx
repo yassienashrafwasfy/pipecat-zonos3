@@ -1,0 +1,80 @@
+---
+title: "ZONOS3 Text-to-Speech"
+description: "Stream speech from Zyphra's ZONOS3-Mini model in a Pipecat pipeline."
+---
+
+import { CommunityMaintained } from "/snippets/community-maintained.mdx";
+
+{/* Confirm the draft repository URL before submitting this page. */}
+<CommunityMaintained
+  maintainer="yassienashrafwasfy"
+  maintainerUrl="https://github.com/yassienashrafwasfy"
+  repo="https://github.com/yassienashrafwasfy/pipecat-zonos3"
+/>
+
+## Overview
+
+`Zonos3TTSService` streams speech from a ZONOS3-Mini ggml, sgl, or mlx server.
+`Zonos3LocalTTSService` runs the optional Python reference synthesizer in process.
+Both emit mono audio at 44.1 kHz before Pipecat's pipeline resampling.
+
+## Installation
+
+```sh
+uv add pipecat-zonos3
+```
+
+## Prerequisites
+
+Use a running [ZONOS3-Mini server](https://github.com/Zyphra/ZONOS3-Mini#quick-start)
+reachable from the bot. A default local server requires no API key. The in-process
+service requires Python 3.12 or later and the Zyphra runtime installed from its
+`model` subdirectory.
+
+## Configuration
+
+<ParamField path="base_url" type="str" default="http://127.0.0.1:1919">
+  Root URL of the ZONOS3 server.
+</ParamField>
+
+<ParamField path="aiohttp_session" type="aiohttp.ClientSession">
+  Optional caller-managed session. The service creates and closes its own session by default.
+</ParamField>
+
+<ParamField path="settings" type="Zonos3TTSService.Settings">
+  Initial voice, language, and sampling settings.
+</ParamField>
+
+### Settings
+
+Use `Settings` at construction or send it as a delta with `TTSUpdateSettingsFrame`.
+Fields set to `None` use their defaults.
+
+| Setting | Description |
+| --- | --- |
+| `voice` | HTTP speaker ID or label substring. Defaults to the server's first listed speaker. For local synthesis, use a preset or embedding path. |
+| `language` | Pipecat language or raw ZONOS3 code such as `en_gb`. |
+| `seed`, `temperature`, `top_k`, `top_p`, `repetition_penalty` | Sampling controls. |
+| `silence_prefill_frames`, `start_immediately` | Silence prefill and checkpoint start-marker controls. |
+
+## Usage
+
+```python
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.transcriptions.language import Language
+from pipecat_zonos3 import Zonos3TTSService
+
+tts = Zonos3TTSService(
+    settings=Zonos3TTSService.Settings(voice="AmericanFemale", language=Language.EN_US)
+)
+
+pipeline = Pipeline([transport.input(), stt, user_aggregator, llm, tts,
+                     transport.output(), assistant_aggregator])
+```
+
+Pipecat stops playback on interruption. The sgl server finishes generation on the
+server after the client disconnects.
+
+## Compatibility
+
+Tested with Pipecat v1.18.0.

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "pipecat-zonos3"
+version = "0.1.0"
+description = "Streaming ZONOS3-Mini text-to-speech services for Pipecat"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Yassien Ashraf Wasfy" }]
+dependencies = ["pipecat-ai>=1.18.0,<2", "aiohttp", "numpy"]
+
+[project.optional-dependencies]
+# Install the Zyphra runtime separately. PyPI does not accept Git dependencies.
+local = []
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[tool.uv]
+# The required Pipecat release itself requires Python 3.11 or newer.
+environments = ["python_version >= '3.11'"]
+
+[tool.uv.build-backend]
+source-include = ["CHANGELOG.md", "docs/**", "examples/**", "scripts/**", "tests/**"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "D"]
+ignore = ["E501"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
