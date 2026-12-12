@@ -17,8 +17,8 @@ pip install pipecat-zonos3
 ```
 
 Use Python 3.11 or newer for the HTTP service because Pipecat 1.18.0 requires it.
-The HTTP service has no PyTorch dependency. To install this checkout before release,
-run `pip install .` from the package directory.
+The HTTP service has no PyTorch dependency. To install from a source
+checkout, run `pip install .` from the package directory.
 
 ### In-process synthesis
 

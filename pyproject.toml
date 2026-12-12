@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "pipecat-zonos3"
-version = "0.1.0"
+version = "0.2.0"
 description = "Streaming ZONOS3-Mini text-to-speech services for Pipecat"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,10 +28,6 @@ local = []
 
 [dependency-groups]
 dev = ["pytest", "pytest-asyncio", "ruff"]
-
-[tool.uv]
-# The required Pipecat release itself requires Python 3.11 or newer.
-environments = ["python_version >= '3.11'"]
 
 [tool.uv.build-backend]
 source-include = ["CHANGELOG.md", "docs/**", "examples/**", "scripts/**", "tests/**"]

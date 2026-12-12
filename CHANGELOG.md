@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Add `Zonos3LocalTTSService`, which runs Zyphra's reference synthesizer in the bot process.
-  It loads the release text rows and the codec decoder when the model loads, and stops
-  synthesis at its next audio callback on interruption.
+  It loads the release text rows and the codec decoder up front, when the model loads, and
+  stops synthesis at its next audio callback on interruption.
+- Add `Zonos3LocalTTSService.preload()` so the model can load before the pipeline starts.
+- Support preset voices through reference codes (`<name>.codes.npy`) or speaker embeddings
+  (`<name>.embedding.npy`).
 - Add the `local` extra and `examples/voice-zonos3-local.py`.
+- Package metadata: Python 3.11+ classifiers.
 
 ## 0.1.0
 
