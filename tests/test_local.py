@@ -132,3 +132,13 @@ async def test_local_error(fake_runtime):
     )
     [error] = [frame for frame in upstream if isinstance(frame, ErrorFrame) and frame.exception]
     assert "fake synthesis failure" in error.error
+
+
+async def test_local_preload_loads_once_before_start(fake_runtime):
+    """Load the runtime ahead of the pipeline so start reuses it."""
+    model, loaded, _, _ = fake_runtime(lambda *args, **kwargs: None)
+    first = Zonos3LocalTTSService(model=model)
+    await first.preload()
+    assert len(loaded) == 1
+    await run_test(Zonos3LocalTTSService(model=model), frames_to_send=[])
+    assert len(loaded) == 1

@@ -22,16 +22,22 @@ run `pip install .` from the package directory.
 
 Use Python 3.12 or newer for Zyphra's runtime. The `local` extra marks this optional
 integration. Install the runtime from the repository's `model` subdirectory separately.
+Include Zyphra's `fusealign-hub` Git package so pip can resolve the runtime's aligner dependency.
 
 ```sh
 pip install 'pipecat-zonos3[local]'
-pip install 'git+https://github.com/Zyphra/ZONOS3-Mini.git#subdirectory=model'
+pip install 'git+https://github.com/Zyphra/ZONOS3-Mini.git#subdirectory=model' \
+  'fusealign-hub @ git+https://github.com/Zyphra/fusealign-multilingual.git'
 ```
 
 Use `pip install '.[local]'` for a source checkout. The runtime installs PyTorch and
 downloads the release checkpoint and codec weights as needed. See
 [Zyphra's setup instructions](https://github.com/Zyphra/ZONOS3-Mini#quick-start)
 for platform-specific dependencies and the upstream uv workspace setup.
+
+Loading the model happens when the pipeline starts, and the first run also downloads about
+2 GB. Await `service.preload()` before running the pipeline, or raise the worker's
+`start_timeout_secs`, because Pipecat stops a pipeline that takes longer than 20 seconds to start.
 
 ## Run a ZONOS3 server
 

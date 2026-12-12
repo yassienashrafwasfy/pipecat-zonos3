@@ -74,12 +74,20 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
         self._runtime = None
         self._stops: dict[str, threading.Event] = {}
 
-    async def start(self, frame: StartFrame):
-        """Load the shared model and assets before accepting synthesis requests."""
+    async def preload(self):
+        """Load the shared model and assets, downloading them on first use.
+
+        The first load can outlast Pipecat's pipeline start timeout. Await this before
+        running the pipeline so `start` finds the model already loaded.
+        """
         key = (Zonos3LocalTTSService, self._model_source, self._device, self._dtype)
         self._runtime = await load_shared_model(
             key, lambda: _load_runtime(self._model_source, self._device, self._dtype)
         )
+
+    async def start(self, frame: StartFrame):
+        """Load the shared model and assets before accepting synthesis requests."""
+        await self.preload()
         await super().start(frame)
 
     async def on_audio_context_interrupted(self, context_id: str):
