@@ -1,5 +1,7 @@
 # pipecat-zonos3
 
+[![PyPI version](https://img.shields.io/pypi/v/pipecat-zonos3)](https://pypi.org/project/pipecat-zonos3/) [![Python versions](https://img.shields.io/pypi/pyversions/pipecat-zonos3)](https://pypi.org/project/pipecat-zonos3/) [![License: BSD-2-Clause](https://img.shields.io/github/license/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/blob/main/LICENSE) [![PyPI downloads](https://img.shields.io/pypi/dm/pipecat-zonos3)](https://pypistats.org/packages/pipecat-zonos3) [![Pipecat](https://img.shields.io/badge/Pipecat-1.18-blue)](https://github.com/pipecat-ai/pipecat) [![ZONOS3-Mini](https://img.shields.io/badge/model-ZONOS3--Mini-purple)](https://github.com/Zyphra/ZONOS3-Mini) [![GitHub release](https://img.shields.io/github/v/release/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/releases) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000)](https://github.com/astral-sh/ruff)
+
 Stream speech from Zyphra's multilingual ZONOS3-Mini model in a Pipecat pipeline. The HTTP
 service works with Zyphra's ggml, CUDA sgl, and Apple Silicon mlx servers.
 
