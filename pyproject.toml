@@ -7,7 +7,16 @@ name = "pipecat-zonos3"
 version = "0.1.0"
 description = "Streaming ZONOS3-Mini text-to-speech service for Pipecat"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: BSD License",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
 license = "BSD-2-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Yassien Ashraf Wasfy" }]
