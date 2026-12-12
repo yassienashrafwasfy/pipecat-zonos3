@@ -128,7 +128,7 @@ from pipecat_zonos3 import Zonos3TTSService
 
 tts = Zonos3TTSService(
     base_url="http://127.0.0.1:1919",
-    settings=Zonos3TTSService.Settings(voice="AmericanFemale", language=Language.EN_US),
+    settings=Zonos3TTSService.Settings(voice="Savannah", language=Language.EN_US),
 )
 
 pipeline = Pipeline(
