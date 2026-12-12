@@ -123,7 +123,7 @@ restore its default behavior.
 
 | Setting | Type | Behavior when set |
 | --- | --- | --- |
-| `voice` | `str` | Selects the HTTP speaker or a local embedding. |
+| `voice` | `str` | Selects the HTTP speaker or a local voice preset. |
 | `language` | `Language` or `str` | Accepts a Pipecat language or ZONOS3 code such as `en_gb`, `ar`, or `cmn`. |
 | `seed` | `int` | Sets the sampling seed. |
 | `temperature` | `float` | Sets the sampling temperature. |
@@ -143,9 +143,11 @@ ID first, then the first case-insensitive label substring. If `voice` is unset, 
 service chooses the first listed speaker. An unknown voice produces a Pipecat error
 with the labels available on that server.
 
-The local service accepts a preset name corresponding to a
-`<name>.embedding.npy` file in `voices_dir` or a path to a `.npy` embedding. Without a
-voice, it uses the reference runtime's default conditioning.
+The local service accepts a preset name or a path to a `.npy` file. ZONOS3-Mini conditions on
+codec codes, so a preset name selects `<name>.codes.npy` in `voices_dir` (the clips in the
+ZONOS3-Mini repository's `assets/default_voices` ship with one). Checkpoints that take a
+speaker embedding select `<name>.embedding.npy` instead. Without a voice, it uses the
+reference runtime's default conditioning.
 
 ### Interruptions
 

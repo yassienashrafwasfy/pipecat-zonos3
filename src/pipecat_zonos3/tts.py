@@ -33,7 +33,7 @@ class Zonos3TTSSettings(TTSSettings):
     """Runtime settings shared by both ZONOS3 services.
 
     Parameters:
-        voice: Speaker ID or label substring for HTTP, embedding preset or path for local.
+        voice: Speaker ID or label substring for HTTP, voice preset or .npy path for local.
         language: Pipecat language or ZONOS3 language code.
         seed: Sampling seed.
         temperature: Sampling temperature.

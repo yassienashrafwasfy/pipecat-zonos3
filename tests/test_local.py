@@ -5,6 +5,7 @@ import base64
 import io
 import struct
 import threading
+import types
 
 import numpy as np
 import pytest
@@ -79,6 +80,32 @@ async def test_local_stream_and_share_model(fake_runtime, tmp_path, explicit_pat
         np.testing.assert_array_equal(np.load(io.BytesIO(base64.b64decode(encoded))), embedding)
         assert request == {"text": text, "language": "ar", "topk": 30}
     assert loaded == [(model, "cpu", "float32")]
+
+
+async def test_local_reference_checkpoint_sends_codec_codes(fake_runtime, tmp_path, monkeypatch):
+    """Reference checkpoints take the preset's codec codes instead of an embedding."""
+    requests = []
+
+    def synthesize(lm, request, *, assets, on_audio):
+        requests.append(request)
+        on_audio(np.array([0.5], dtype=np.float32))
+
+    model, _, _, _ = fake_runtime(synthesize)
+    lm = types.SimpleNamespace(config=types.SimpleNamespace(speaker_reference_prefix_enabled=True))
+    monkeypatch.setattr(
+        local, "_load_runtime", lambda *args: (lm, object(), synthesize, threading.Lock())
+    )
+    codes = np.arange(20, dtype=np.int32).reshape(2, 10)
+    np.save(tmp_path / "Example.codes.npy", codes)
+    tts = Zonos3LocalTTSService(
+        model=model, voices_dir=tmp_path, settings=Zonos3LocalTTSService.Settings(voice="Example")
+    )
+    _, upstream = await run_test(
+        tts, frames_to_send=[TTSSpeakFrame("Hi.")], pipeline_params=_PARAMS
+    )
+    assert not [frame for frame in upstream if isinstance(frame, ErrorFrame)]
+    assert requests[0]["speaker_reference_codes"] == codes.tolist()
+    assert "speaker_embedding_base64" not in requests[0]
 
 
 async def test_local_interruption(fake_runtime):

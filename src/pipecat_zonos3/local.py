@@ -62,7 +62,8 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
             model: Local checkpoint directory or Hugging Face checkpoint URI.
             device: PyTorch device on which to load the model.
             dtype: PyTorch dtype or its name. Defaults to float32.
-            voices_dir: Directory containing preset files named <voice>.embedding.npy.
+            voices_dir: Directory of presets named <voice>.codes.npy (reference checkpoints,
+                such as ZONOS3-Mini) or <voice>.embedding.npy (embedding checkpoints).
             settings: Initial voice, language and generation settings.
             **kwargs: Additional arguments for Pipecat's TTSService.
         """
@@ -110,13 +111,16 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
         self._stop_workers()
         await super().cleanup()
 
-    def _embedding(self, voice: str) -> str:
+    def _speaker(self, voice: str, reference: bool) -> dict[str, Any]:
         path = Path(voice).expanduser()
         if path.suffix != ".npy":
             if path.name != voice or not voice:
                 raise ValueError("Use a preset name or a path ending in .npy for the local voice")
-            path = self._voices_dir / f"{voice}.embedding.npy"
-        return base64.b64encode(path.read_bytes()).decode("ascii")
+            kind = "codes" if reference else "embedding"
+            path = self._voices_dir / f"{voice}.{kind}.npy"
+        if path.name.endswith(".codes.npy"):
+            return {"speaker_reference_codes": np.load(path).tolist()}
+        return {"speaker_embedding_base64": base64.b64encode(path.read_bytes()).decode("ascii")}
 
     async def _pcm_chunks(
         self, request: dict[str, Any], voice: str | None, stop: threading.Event
@@ -140,7 +144,10 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
                     if stop.is_set():
                         return None
                     if voice is not None:
-                        request["speaker_embedding_base64"] = self._embedding(voice)
+                        # Reference checkpoints take codec codes; others take a speaker embedding.
+                        config = getattr(lm, "config", None)
+                        reference = bool(getattr(config, "speaker_reference_prefix_enabled", False))
+                        request.update(self._speaker(voice, reference))
                     synthesize(lm, request, assets=assets, on_audio=on_audio)
             except _SynthesisInterrupted:
                 pass
