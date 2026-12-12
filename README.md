@@ -30,6 +30,13 @@ pip install 'git+https://github.com/Zyphra/ZONOS3-Mini.git#subdirectory=model' \
   'fusealign-hub @ git+https://github.com/Zyphra/fusealign-multilingual.git'
 ```
 
+Zyphra's runtime requires `descript-audio-codec`, whose `descript-audiotools` dependency pins
+`protobuf<3.20`. That conflicts with `pipecat-ai` (`protobuf>=5.29.6`), and no wheel of the old
+protobuf exists for Python 3.13, so pip reports `ResolutionImpossible`. The service runs with a
+current protobuf, so install a copy of the `descript-audiotools==0.7.2` wheel whose `METADATA`
+has the `Requires-Dist: protobuf...` line removed before installing the packages above. Zyphra's
+runtime also pins `torch` and `torchaudio` to 2.9.1, so pip replaces a newer preinstalled PyTorch.
+
 Use `pip install '.[local]'` for a source checkout. The runtime installs PyTorch and
 downloads the release checkpoint and codec weights as needed. See
 [Zyphra's setup instructions](https://github.com/Zyphra/ZONOS3-Mini#quick-start)
