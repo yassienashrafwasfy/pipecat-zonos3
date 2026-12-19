@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (Unreleased)
+
+- Add bearer authentication and session-cached voice cloning to the HTTP service.
+- Expose speaker mode, steering, speaking rate, LACI, and additional sampling settings.
+- Support reference clips in the local runtime and report unavailable steering and LACI assets.
+- Add a live feature check that writes WAVs and JSON results.
+
 ## 0.2.0
 
 - Add `Zonos3LocalTTSService`, which runs Zyphra's reference synthesizer in the bot process.

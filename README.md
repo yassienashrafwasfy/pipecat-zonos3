@@ -140,7 +140,9 @@ await worker.queue_frame(TTSUpdateSettingsFrame(delta=Zonos3TTSService.Settings(
 ```
 
 Set `aiohttp_session` to reuse a caller-managed HTTP session. If the service creates
-its own session, Pipecat closes it during pipeline cleanup.
+its own session, Pipecat closes it during pipeline cleanup. Set `access_token` on
+`Zonos3TTSService` to send an `Authorization: Bearer` header on speaker discovery,
+uploads, and generation. The service leaves caller-managed session headers intact.
 
 Use the local service in the same pipeline to run the reference runtime in process.
 
@@ -166,6 +168,16 @@ restore its default behavior.
 | Setting | Type | Behavior when set |
 | --- | --- | --- |
 | `voice` | `str` | Selects the HTTP speaker or a local voice preset. |
+| `voice_audio` | `str` or `Path` | Clones a reference clip and takes precedence over `voice`. |
+| `speaker_mode` | `"embedding"` or `"reference"` | Selects the speaker embedding or reference prefix when supported by the checkpoint. |
+| `controls` | `dict[str, float]` | Sets steering doses by name, for example `{"mood.valence": 3.2}`. Updates replace the entire mapping. |
+| `steer_hold` | `float` | Keeps a fraction of the hidden steering dose after the ramp. Values run from 0 to 1. |
+| `speaking_rate` | `float` | Conditions rate in UTF-8 bytes per second. |
+| `laci` | `bool` | Enables alignment-based regeneration with LACI heads for the requested language. |
+| `min_p` | `float` | Filters tokens below this fraction of the most likely token's probability. |
+| `repetition_window` | `int` | Sets the number of recent codec frames used for the repetition penalty. |
+| `repetition_codebooks` | `int` | Sets how many codebooks the repetition penalty covers. Use a negative value for all codebooks. |
+| `max_tokens` | `int` | Limits generation to a positive number of codec frames, subject to the backend's context budget. |
 | `language` | `Language` or `str` | Accepts a Pipecat language or ZONOS3 code such as `en_gb`, `ar`, or `cmn`. |
 | `seed` | `int` | Sets the sampling seed. |
 | `temperature` | `float` | Sets the sampling temperature. |
@@ -190,6 +202,37 @@ codec codes, so a preset name selects `<name>.codes.npy` in `voices_dir` (the cl
 ZONOS3-Mini repository's `assets/default_voices` ship with one). Checkpoints that take a
 speaker embedding select `<name>.embedding.npy` instead. Without a voice, it uses the
 reference runtime's default conditioning.
+
+### Voice cloning
+
+Set `voice_audio` in `Settings` or send it in a `TTSUpdateSettingsFrame` delta. Set
+it to `None` to switch back to `voice`. The HTTP service uploads each clip path once
+per service instance and reuses the returned session voice ID. If the server loses
+that ID, the service uploads the clip again and retries once before any audio is emitted.
+The server needs the encoder assets for the selected speaker mode.
+
+The local service passes the clip directly to the reference runtime. Reference-mode
+clip encoding requires CUDA with the dual codec. Embedding mode requires the speaker
+encoder. Local preset files can be used with the corresponding speaker mode.
+
+### Steering and reliability
+
+Steering requires a server with a steering bundle. Raw control sets such as `identity.gender`
+require `speaker_mode="embedding"` and a voice with an embedding, otherwise the server
+returns HTTP 400. Set `controls=None` to clear the mapping. A `steer_hold` below 1
+requires a bundle with `steer_release`. A value of 1 keeps the dose constant.
+
+`speaking_rate` maps to `condition_values.speaking_rate`. The server accepts finite
+values in UTF-8 bytes per second and selects a checkpoint-specific bucket. The release
+checkpoint has edges from 6.546 to 29.25 bytes per second. Values below the first edge
+or at or above the last edge use the outer buckets. Try 10 for slower and 22 for faster
+speech. Inspect `/v2/capabilities` for the server's condition edges.
+
+For `laci=True`, start the server with LACI heads for the synthesis language
+(`LACI_ALL=1` with the upstream serve scripts). The local service loads neither a
+steering bundle nor LACI heads, so nonempty `controls`, `steer_hold` below 1, and
+`laci=True` produce errors. The local runtime supports speaker mode, rate conditioning,
+and the sampling settings when the checkpoint supports them.
 
 ### Interruptions
 
@@ -217,6 +260,17 @@ ZONOS3_VOICE=AmericanFemale python examples/voice-zonos3-local.py -t webrtc
 To verify a server without STT, an LLM, or a transport, run
 `python scripts/smoke.py http://127.0.0.1:1919`. It prints TTFB and audio duration and
 writes `out.wav`.
+
+For the API feature checks, run:
+
+```sh
+python scripts/live_check.py http://127.0.0.1:1919 --clip reference.wav --output-dir live-check
+```
+
+Use `--token` for an authenticated server, `--voice` to pick a named speaker, or
+repeat `--skip NAME` for capabilities the server lacks. The script saves one WAV
+per case and reports errors, TTFB, and durations in `results.json`. It exits nonzero
+on failure. Transcribe the WAVs separately to check intelligibility.
 
 ## Compatibility and license
 

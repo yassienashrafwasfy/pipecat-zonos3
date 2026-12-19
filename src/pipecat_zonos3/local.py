@@ -13,7 +13,7 @@ from pipecat.utils.models import load_shared_model
 from pipecat.utils.tracing.service_decorators import traced_tts
 
 from pipecat_zonos3._audio import _pcm16
-from pipecat_zonos3.tts import Zonos3TTSSettings, _Zonos3TTSBase
+from pipecat_zonos3.tts import Zonos3TTSSettings, _reference_clip, _Zonos3TTSBase
 
 _RELEASE_MODEL = "hf://Zyphra/ZONOS3-Mini/lm/zonos3_mini"
 
@@ -119,19 +119,26 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
         self._stop_workers()
         await super().cleanup()
 
-    def _speaker(self, voice: str, reference: bool) -> dict[str, Any]:
+    def _speaker(self, voice: str, reference: bool, mode: str | None) -> dict[str, Any]:
         path = Path(voice).expanduser()
         if path.suffix != ".npy":
             if path.name != voice or not voice:
                 raise ValueError("Use a preset name or a path ending in .npy for the local voice")
+            reference = reference if mode is None else mode == "reference"
             kind = "codes" if reference else "embedding"
             path = self._voices_dir / f"{voice}.{kind}.npy"
         if path.name.endswith(".codes.npy"):
+            if mode == "embedding":
+                raise ValueError("A .codes.npy voice requires speaker_mode='reference'")
             return {"speaker_reference_codes": np.load(path).tolist()}
         return {"speaker_embedding_base64": base64.b64encode(path.read_bytes()).decode("ascii")}
 
     async def _pcm_chunks(
-        self, request: dict[str, Any], voice: str | None, stop: threading.Event
+        self,
+        request: dict[str, Any],
+        voice: str | None,
+        voice_audio: str | Path | None,
+        stop: threading.Event,
     ) -> AsyncIterator[bytes]:
         if self._runtime is None:
             raise RuntimeError("Start the ZONOS3 local service before requesting synthesis")
@@ -151,11 +158,13 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
                 with lock:
                     if stop.is_set():
                         return None
-                    if voice is not None:
+                    if voice_audio is not None:
+                        request.update(_reference_clip(Path(voice_audio).expanduser()))
+                    elif voice is not None:
                         # Reference checkpoints take codec codes; others take a speaker embedding.
                         config = getattr(lm, "config", None)
                         reference = bool(getattr(config, "speaker_reference_prefix_enabled", False))
-                        request.update(self._speaker(voice, reference))
+                        request.update(self._speaker(voice, reference, request.get("speaker_mode")))
                     synthesize(lm, request, assets=assets, on_audio=on_audio)
             except _SynthesisInterrupted:
                 pass
@@ -182,8 +191,19 @@ class Zonos3LocalTTSService(_Zonos3TTSBase):
         self._stops[context_id] = stop
         try:
             await self.start_tts_usage_metrics(text)
-            voice = self._settings.given_fields().get("voice")
-            audio = self._pcm_chunks(self._request(text), voice, stop)
+            fields = self._settings.given_fields()
+            request = self._request(text)
+            if request.get("controls"):
+                raise ValueError(
+                    "controls require a steering bundle, which the local service does not load"
+                )
+            if request.get("steer_hold", 1) < 1:
+                raise ValueError("steer_hold below 1 requires a steering bundle with steer_release")
+            if request.get("laci"):
+                raise ValueError(
+                    "laci=True requires alignment heads, which the local service does not load"
+                )
+            audio = self._pcm_chunks(request, fields.get("voice"), fields.get("voice_audio"), stop)
             async for frame in self._audio_frames(audio, context_id):
                 yield frame
         except Exception as exc:

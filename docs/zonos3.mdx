@@ -37,6 +37,10 @@ service requires Python 3.12 or later and the Zyphra runtime installed from its
   Root URL of the ZONOS3 server.
 </ParamField>
 
+<ParamField path="access_token" type="str">
+  Optional bearer token sent on every HTTP request, including with a caller-managed session.
+</ParamField>
+
 <ParamField path="aiohttp_session" type="aiohttp.ClientSession">
   Optional caller-managed session. The service creates and closes its own session by default.
 </ParamField>
@@ -53,9 +57,34 @@ Fields set to `None` use their defaults.
 | Setting | Description |
 | --- | --- |
 | `voice` | HTTP speaker ID or label substring. Defaults to the server's first listed speaker. For local synthesis, use a preset or embedding path. |
+| `voice_audio` | Reference clip path as a string or `Path`. Takes precedence over `voice`. |
+| `speaker_mode` | `"embedding"` or `"reference"`, as supported by the checkpoint. |
+| `controls` | Mapping of steering names to doses, e.g. `{"mood.valence": 3.2}`. An update replaces the whole mapping. |
+| `steer_hold` | Final fraction of the hidden steering dose (0–1). Below 1 requires a bundle with `steer_release`. |
+| `speaking_rate` | Rate conditioning in UTF-8 bytes per second via `condition_values.speaking_rate`. |
+| `laci` | Enables alignment-based regeneration. Start the server with heads for the language (`LACI_ALL=1` with the upstream serve scripts). |
+| `min_p`, `repetition_window`, `repetition_codebooks`, `max_tokens` | Relative probability threshold, repetition history and codebook count, and generation frame budget. |
 | `language` | Pipecat language or raw ZONOS3 code such as `en_gb`. |
 | `seed`, `temperature`, `top_k`, `top_p`, `repetition_penalty` | Sampling controls. |
 | `silence_prefill_frames`, `start_immediately` | Silence prefill and checkpoint start-marker controls. |
+
+### Voice cloning and steering
+
+Use `TTSUpdateSettingsFrame` to switch to a clip during a conversation. Set
+`voice_audio=None` to restore `voice`. The HTTP service reuses a session voice ID
+per clip path and reuploads once if generation reports that the ID is missing.
+
+Raw steering sets such as `identity.gender` require `speaker_mode="embedding"` and
+a voice with an embedding. The server returns HTTP 400 otherwise. Steering needs
+a steering bundle. Set `controls=None` to clear it.
+
+Speaking rate accepts finite values. The release checkpoint's bucket edges range
+from 6.546 to 29.25 UTF-8 bytes per second, with values outside the edges using the
+nearest outer bucket. Use the condition edges in `/v2/capabilities` for other checkpoints.
+
+The local service supports inline clips and can encode reference-mode audio on CUDA.
+It raises an error for nonempty `controls`, `steer_hold` below 1, or `laci=True`
+because it loads no steering bundle or LACI heads.
 
 ## Usage
 

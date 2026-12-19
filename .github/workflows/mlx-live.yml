@@ -1,0 +1,65 @@
+# Runs Zyphra's MLX server on an Apple Silicon runner and checks the HTTP service against it.
+name: MLX live check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/api-features"]
+
+permissions:
+  contents: read
+
+jobs:
+  mlx:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      ZONOS3_COMMIT: 77a3baf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Machine and Metal
+        run: |
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.memsize
+          uv run --no-project --python 3.12 --with mlx python - <<'EOF'
+          import mlx.core as mx
+          print("metal:", mx.metal.is_available(), "default device:", mx.default_device())
+          print(mx.device_info())
+          print((mx.random.normal((512, 512)) @ mx.random.normal((512, 512))).sum().item())
+          EOF
+      - name: Install Zyphra's MLX server
+        run: |
+          git clone https://github.com/Zyphra/ZONOS3-Mini.git "$RUNNER_TEMP/zonos3"
+          cd "$RUNNER_TEMP/zonos3"
+          git checkout "$ZONOS3_COMMIT"
+          git submodule update --init third_party/fusealign-multilingual
+          uv sync --locked --package zonos3-mlx
+          # The reference encoder (zac-encoder, ssl-teacher) does not fit this runner's memory.
+          uvx --from huggingface_hub hf download Zyphra/ZONOS3-Mini gguf/backbone-ptq.gguf gguf/zac-keep2.gguf \
+            gguf/spk-encoder.gguf gguf/steer.gguf --local-dir servers/ggml
+      - name: Start the server
+        run: |
+          cd "$RUNNER_TEMP/zonos3"
+          LACI_ALL=1 nohup servers/mlx/scripts/serve.sh > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 120); do
+            curl -sf -m 3 http://127.0.0.1:1919/v2/health && exit 0
+            sleep 3
+          done
+          tail -60 "$RUNNER_TEMP/server.log"; exit 1
+      - name: Live check
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" .
+          "$RUNNER_TEMP/venv/bin/python" scripts/live_check.py http://127.0.0.1:1919 \
+            --clip "$RUNNER_TEMP/zonos3/assets/default_voices/AmericanMale.mp3" --clone-mode embedding \
+            --output-dir mlx-live
+      - name: Report
+        if: always()
+        run: |
+          cat mlx-live/results.json || true
+          tail -60 "$RUNNER_TEMP/server.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mlx-live
+          path: mlx-live

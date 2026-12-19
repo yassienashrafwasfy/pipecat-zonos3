@@ -221,3 +221,71 @@ def test_load_runtime_follows_reference_cli(monkeypatch, release_model):
         *([("rows", "rows.pt")] if release_model else []),
         ("decoder", "fake-codec", ("device", "fake-device")),
     ]
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"controls": {"mood.valence": 3.2}}, "controls require a steering bundle"),
+        ({"steer_hold": 0.5}, "steer_hold below 1 requires a steering bundle"),
+        ({"laci": True}, "laci=True requires alignment heads"),
+    ],
+)
+async def test_local_unavailable_assets(fake_runtime, options, message):
+    """Report unsupported options before calling the runtime."""
+    calls = []
+    model, _, _, _ = fake_runtime(lambda *args, **kwargs: calls.append(args))
+    tts = Zonos3LocalTTSService(
+        model=model,
+        settings=Zonos3LocalTTSService.Settings(**options),
+        stop_frame_timeout_s=0.1,
+    )
+    _, upstream = await run_test(tts, frames_to_send=[TTSSpeakFrame("Hello.")])
+    assert any(isinstance(frame, ErrorFrame) and message in frame.error for frame in upstream)
+    assert not calls
+
+
+async def test_local_inline_clip_and_sampling(fake_runtime, tmp_path):
+    """Send the clip and the supported settings directly to the reference synthesizer."""
+    requests = []
+
+    def synthesize(lm, request, *, assets, on_audio):
+        requests.append(request)
+        on_audio(np.array([0.5], dtype=np.float32))
+
+    model, _, _, _ = fake_runtime(synthesize)
+    clip = tmp_path / "voice.wav"
+    clip.write_bytes(b"clip")
+    settings = Zonos3LocalTTSService.Settings(
+        voice="Missing preset",
+        voice_audio=clip,
+        speaker_mode="embedding",
+        speaking_rate=22,
+        min_p=0.05,
+        repetition_window=10,
+        repetition_codebooks=2,
+        max_tokens=120,
+        laci=False,
+        steer_hold=1,
+    )
+    _, upstream = await run_test(
+        Zonos3LocalTTSService(model=model, settings=settings),
+        frames_to_send=[TTSSpeakFrame("Hello.")],
+        pipeline_params=_PARAMS,
+    )
+    assert not [frame for frame in upstream if isinstance(frame, ErrorFrame)]
+    assert requests == [
+        {
+            "text": "Hello.",
+            "speaker_audio_base64": "Y2xpcA==",
+            "speaker_audio_name": "voice.wav",
+            "speaker_mode": "embedding",
+            "condition_values": {"speaking_rate": 22},
+            "min_p": 0.05,
+            "repetition_window": 10,
+            "repetition_codebooks": 2,
+            "max_tokens": 120,
+            "laci": False,
+            "steer_hold": 1,
+        }
+    ]

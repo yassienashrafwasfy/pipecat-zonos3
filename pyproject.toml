@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "pipecat-zonos3"
-version = "0.2.0"
+version = "0.3.0"
 description = "Streaming ZONOS3-Mini text-to-speech services for Pipecat"
 readme = "README.md"
 requires-python = ">=3.11"
