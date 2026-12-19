@@ -18,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
       - name: Machine and Metal
         run: |
           sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.memsize

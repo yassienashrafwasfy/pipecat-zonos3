@@ -109,10 +109,30 @@ toolkit prerequisites. Run the commands below from the checkout root.
 
 ```sh
 uv sync --locked --all-packages
-servers/sgl/scripts/serve.sh
+servers/sgl/scripts/serve.sh --memory-ratio 0.15
 ```
 
-Both examples use port 1919. See the
+The script's default `--memory-ratio 0.5` runs out of memory on a 24 GB L4, and 0.25 returned
+HTTP 500 for the first four requests after each start. With 0.15 the first request succeeded.
+It took about 24 seconds, because the server loads its reference encoder then, so send one
+request before a user connects. Larger GPUs can keep the default.
+
+### mlx on Apple Silicon
+
+Install ffmpeg (`brew install ffmpeg`) so the server can decode compressed reference clips.
+From the root of a checkout with the `third_party/fusealign-multilingual` submodule:
+
+```sh
+uv sync --locked --package zonos3-mlx
+hf download Zyphra/ZONOS3-Mini gguf/backbone-ptq.gguf gguf/zac-keep2.gguf gguf/spk-encoder.gguf \
+  gguf/steer.gguf --local-dir servers/ggml
+servers/mlx/scripts/serve.sh
+```
+
+These files clone voices with `speaker_mode="embedding"`. Reference mode also needs
+`gguf/zac-encoder.gguf` and `gguf/ssl-teacher.gguf` (5.6 GB together).
+
+All three examples use port 1919. See the
 [Zyphra quick start](https://github.com/Zyphra/ZONOS3-Mini#quick-start) for sgl and mlx
 setup and the [HTTP API guide](https://github.com/Zyphra/ZONOS3-Mini/blob/main/docs/api.md)
 for the endpoint contract.
@@ -274,8 +294,20 @@ on failure. Transcribe the WAVs separately to check intelligibility.
 
 ## Compatibility and license
 
-Tested with Pipecat v1.18.0. The HTTP service was tested against Zyphra's ggml CPU server on
-Python 3.12. The local service was tested on a Colab T4 (Python 3.13, PyTorch 2.9.1, Zyphra
+Tested with Pipecat v1.18.0 and v1.19.0. Zyphra's servers were tested at commit 77a3baf:
+
+| Server | Hardware | Tested |
+| --- | --- | --- |
+| sgl | NVIDIA L4 (24 GB) | Every case of `scripts/live_check.py` on both Pipecat versions, and access tokens |
+| mlx | GitHub's macOS 15 runner (virtual M1, 7 GB) | The same cases on v1.19.0 with embedding-mode cloning, and access tokens |
+| ggml | CPU | Version 0.2.0 only: synthesis, settings and interruption |
+
+Whisper large-v3-turbo transcribed the sgl and mlx test sentences correctly, apart from "hill" for
+"hills" at the fast speaking rate. `laci=True` ran on both servers but did not change the
+output of these short sentences in a same-seed comparison on sgl.
+
+The settings added to the local service in 0.3.0 have unit tests only. Version 0.2.0 of the
+local service was tested on a Colab T4 (Python 3.13, PyTorch 2.9.1, Zyphra
 runtime commit 77a3baf), where Whisper base.en transcribed its speech as the input text, apart from how it spelled
 "Pipecat" and "Zonos".
 Licensed under the BSD 2-Clause License.

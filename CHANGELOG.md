@@ -5,7 +5,9 @@
 - Add bearer authentication and session-cached voice cloning to the HTTP service.
 - Expose speaker mode, steering, speaking rate, LACI, and additional sampling settings.
 - Support reference clips in the local runtime and report unavailable steering and LACI assets.
-- Add a live feature check that writes WAVs and JSON results.
+- Add a live feature check that writes WAVs and JSON results, and a workflow that runs it
+  against the mlx server on Apple Silicon.
+- Document sgl settings for 24 GB GPUs and the mlx setup.
 
 ## 0.2.0
 
