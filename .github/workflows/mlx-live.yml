@@ -3,8 +3,6 @@ name: MLX live check
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["feat/api-features"]
 
 permissions:
   contents: read

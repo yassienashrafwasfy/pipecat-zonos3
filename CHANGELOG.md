@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (Unreleased)
+## 0.3.0
 
 - Add bearer authentication and session-cached voice cloning to the HTTP service.
 - Expose speaker mode, steering, speaking rate, LACI, and additional sampling settings.
@@ -8,6 +8,7 @@
 - Add a live feature check that writes WAVs and JSON results, and a workflow that runs it
   against the mlx server on Apple Silicon.
 - Document sgl settings for 24 GB GPUs and the mlx setup.
+- Test with Pipecat 1.19.0 and with Zyphra's ggml, sgl and mlx servers.
 
 ## 0.2.0
 

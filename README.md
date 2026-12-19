@@ -1,13 +1,15 @@
 # pipecat-zonos3
 
-[![PyPI version](https://img.shields.io/pypi/v/pipecat-zonos3)](https://pypi.org/project/pipecat-zonos3/) [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/pipecat-zonos3/) [![License: BSD-2-Clause](https://img.shields.io/github/license/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/blob/main/LICENSE) [![PyPI downloads](https://img.shields.io/pypi/dm/pipecat-zonos3)](https://pypistats.org/packages/pipecat-zonos3) [![Pipecat](https://img.shields.io/badge/Pipecat-1.18-blue)](https://github.com/pipecat-ai/pipecat) [![ZONOS3-Mini](https://img.shields.io/badge/model-ZONOS3--Mini-purple)](https://github.com/Zyphra/ZONOS3-Mini) [![GitHub release](https://img.shields.io/github/v/release/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/releases) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000)](https://github.com/astral-sh/ruff)
+[![PyPI version](https://img.shields.io/pypi/v/pipecat-zonos3)](https://pypi.org/project/pipecat-zonos3/) [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/pipecat-zonos3/) [![License: BSD-2-Clause](https://img.shields.io/github/license/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/blob/main/LICENSE) [![PyPI downloads](https://img.shields.io/pypi/dm/pipecat-zonos3)](https://pypistats.org/packages/pipecat-zonos3) [![Pipecat](https://img.shields.io/badge/Pipecat-1.19-blue)](https://github.com/pipecat-ai/pipecat) [![ZONOS3-Mini](https://img.shields.io/badge/model-ZONOS3--Mini-purple)](https://github.com/Zyphra/ZONOS3-Mini) [![GitHub release](https://img.shields.io/github/v/release/yassienashrafwasfy/pipecat-zonos3)](https://github.com/yassienashrafwasfy/pipecat-zonos3/releases) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000)](https://github.com/astral-sh/ruff)
 
 Stream speech from Zyphra's multilingual ZONOS3-Mini model in a Pipecat pipeline. The HTTP
 service works with Zyphra's ggml, CUDA sgl, and Apple Silicon mlx servers. The optional
 local service runs Zyphra's Python reference synthesizer in the bot process.
 
 - Streams mono PCM16 frames at 44.1 kHz. Pipecat resamples them for the pipeline output.
-- Resolves HTTP voices by speaker ID or label and supports runtime settings updates.
+- Clones a voice from an audio clip, or picks a server voice by speaker ID or label.
+- Controls emotion, style and speaking rate. Settings can change during a conversation.
+- Connects to token-protected servers.
 - Reports Pipecat time-to-first-byte and text usage metrics.
 
 ## Install
@@ -16,7 +18,7 @@ local service runs Zyphra's Python reference synthesizer in the bot process.
 pip install pipecat-zonos3
 ```
 
-Use Python 3.11 or newer for the HTTP service because Pipecat 1.18.0 requires it.
+Use Python 3.11 or newer for the HTTP service because Pipecat requires it.
 The HTTP service has no PyTorch dependency. To install from a source
 checkout, run `pip install .` from the package directory.
 
@@ -300,10 +302,10 @@ Tested with Pipecat v1.18.0 and v1.19.0. Zyphra's servers were tested at commit 
 | --- | --- | --- |
 | sgl | NVIDIA L4 (24 GB) | Every case of `scripts/live_check.py` on both Pipecat versions, and access tokens |
 | mlx | GitHub's macOS 15 runner (virtual M1, 7 GB) | The same cases on v1.19.0 with embedding-mode cloning, and access tokens |
-| ggml | CPU | Version 0.2.0 only: synthesis, settings and interruption |
+| ggml | x86-64 CPU | The same cases on v1.19.0 with embedding-mode cloning, and access tokens |
 
 Whisper large-v3-turbo transcribed the sgl and mlx test sentences correctly, apart from "hill" for
-"hills" at the fast speaking rate. `laci=True` ran on both servers but did not change the
+"hills" at the fast speaking rate. `laci=True` ran on all three servers but did not change the
 output of these short sentences in a same-seed comparison on sgl.
 
 The settings added to the local service in 0.3.0 have unit tests only. Version 0.2.0 of the
