@@ -29,6 +29,7 @@ jobs:
           EOF
       - name: Install Zyphra's MLX server
         run: |
+          brew install --quiet ffmpeg  # The server decodes compressed reference clips with it.
           git clone https://github.com/Zyphra/ZONOS3-Mini.git "$RUNNER_TEMP/zonos3"
           cd "$RUNNER_TEMP/zonos3"
           git checkout "$ZONOS3_COMMIT"
@@ -53,6 +54,24 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" scripts/live_check.py http://127.0.0.1:1919 \
             --clip "$RUNNER_TEMP/zonos3/assets/default_voices/AmericanMale.mp3" --clone-mode embedding \
             --output-dir mlx-live
+      - name: Access token
+        run: |
+          pkill -f zonos3_mlx; sleep 3
+          cd "$RUNNER_TEMP/zonos3"
+          ZONOS3_ACCESS_TOKEN=ci-token nohup servers/mlx/scripts/serve.sh > "$RUNNER_TEMP/server-token.log" 2>&1 &
+          for _ in $(seq 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 3 http://127.0.0.1:1919/v2/health || true)
+            [ "$code" = 200 ] || [ "$code" = 403 ] && break
+            sleep 3
+          done
+          echo "health without a token: $code"
+          test "$code" = 403
+          skips=$(printf -- '--skip %s ' named clone hidden raw slow fast laci min_p repetition interruption)
+          cd "$GITHUB_WORKSPACE"
+          if "$RUNNER_TEMP/venv/bin/python" scripts/live_check.py http://127.0.0.1:1919 $skips --output-dir mlx-no-token; then
+            echo "expected a failure without the token"; exit 1
+          fi
+          "$RUNNER_TEMP/venv/bin/python" scripts/live_check.py http://127.0.0.1:1919 $skips --token ci-token --output-dir mlx-token
       - name: Report
         if: always()
         run: |
